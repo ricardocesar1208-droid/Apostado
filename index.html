@@ -111,7 +111,7 @@ dialog{width:min(90vw,380px);background:var(--panel);color:var(--text);border:1p
   <div class="stat"><small>Maior perda</small><strong id="worst" class="neg"></strong></div>
  </div></section>
  <section class="card"><h2>Últimos 7 dias</h2><div id="week"></div></section>
- <section class="card"><h2>Evolução da dívida</h2><div id="chart"></div><p class="hint">Linha subindo = dívida aumentando. Mostra os últimos 30 lançamentos.</p></section>
+ <section class="card"><h2>Evolução do saldo</h2><div id="chart"></div><p class="hint">Linha subindo = ganhando. Linha descendo = perdendo. Mostra os últimos 30 lançamentos.</p></section>
  <section class="card"><h2>📅 Fechamento do mês</h2><div id="months"></div></section>
  <section class="card"><h2>🕓 Histórico de alterações</h2><div id="log"></div></section>
  <section class="card"><h2>Por pessoa</h2><div id="people"></div></section>
@@ -153,7 +153,7 @@ dialog{width:min(90vw,380px);background:var(--panel);color:var(--text);border:1p
   <button id="lockOn">Ativar Face ID</button><button id="lockOff" class="secondary">Desligar bloqueio</button>
  </section>
  <section class="card"><h2>Dados</h2>
-  <label class="label" for="initial">Saldo inicial da dívida (R$)</label><input id="initial" inputmode="decimal"><button id="saveInitial" class="secondary">Salvar saldo inicial</button>
+  <label class="label" for="initial">Dívida que já existia antes (R$)</label><input id="initial" inputmode="decimal"><button id="saveInitial" class="secondary">Salvar saldo inicial</button>
   <button class="secondary" id="export">Exportar planilha (CSV)</button>
   <button class="secondary" id="backup">Baixar cópia de segurança</button>
   <button class="secondary" id="restore">Restaurar cópia</button><input type="file" id="file" accept=".json,application/json" class="hidden">
@@ -288,8 +288,8 @@ function entry(x,actions){
  const d=document.createElement('div');d.className='entry row';
  const l=document.createElement('div'),b=document.createElement('strong'),m=document.createElement('small'),v=document.createElement('div');
  b.textContent=x.description||x.type;m.textContent=[x.type,x.who,x.date].filter(Boolean).join(' · ');l.append(b,m);
- v.className='value '+({Ganho:'pos',Perda:'neg'}[x.type]||'gold');v.textContent=(x.type==='Perda'?'+':'−')+fmt(x.amount);
- v.title='Efeito na dívida';d.append(l,v);
+ v.className='value '+({Ganho:'pos',Perda:'neg'}[x.type]||'gold');v.textContent=(x.type==='Perda'?'−':'+')+fmt(x.amount);
+ d.append(l,v);
  if(actions){const k=document.createElement('button');k.className='pill';k.textContent='Editar';k.onclick=()=>edit(x);d.append(k)}
  return d}
 function list(box,items,actions,empty){box.textContent='';if(!items.length){const e=document.createElement('div');e.className='empty';e.textContent=empty;box.append(e);return}items.forEach(x=>box.append(entry(x,actions)))}
@@ -299,13 +299,13 @@ function renderHistory(){
  $('count').textContent=items.length+(items.length===1?' lançamento':' lançamentos');
  list($('history'),items,true,'Nada por aqui ainda.')}
 function renderChart(){
- const all=entries();let v=Number(state.initial);const pts=[v];
- all.forEach(x=>{v=balanceOf(v,[x]);pts.push(v)});const p=pts.slice(-31);
+ const all=entries();let v=Number(state.initial);const pts=[0-v];
+ all.forEach(x=>{v=balanceOf(v,[x]);pts.push(0-v)});const p=pts.slice(-31);
  if(p.length<2){$('chart').innerHTML='<div class="empty">Faça um lançamento para ver o gráfico.</div>';return}
  const min=Math.min(...p),max=Math.max(...p),W=320,H=140;
  const xy=p.map((n,i)=>[8+i*(W-16)/(p.length-1),max===min?H/2:H-14-(n-min)*(H-28)/(max-min)]);
  const line=xy.map(a=>a.map(n=>n.toFixed(1)).join(',')).join(' ');
- $('chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico da evolução da dívida"><polygon points="8,${H} ${line} ${W-8},${H}" fill="#ff8a2426"/><polyline points="${line}" fill="none" stroke="#ff8a24" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${xy.at(-1)[0]}" cy="${xy.at(-1)[1]}" r="4" fill="#ffc857"/></svg><div class="row hint"><span>mín. ${fmt(min)}</span><span>máx. ${fmt(max)}</span></div>`}
+ $('chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico da evolução do saldo"><polygon points="8,${H} ${line} ${W-8},${H}" fill="#ff8a2426"/><polyline points="${line}" fill="none" stroke="#ff8a24" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${xy.at(-1)[0]}" cy="${xy.at(-1)[1]}" r="4" fill="#ffc857"/></svg><div class="row hint"><span>mín. ${fmt(min)}</span><span>máx. ${fmt(max)}</span></div>`}
 function renderDay(today,res){
  const lost=sum(today,'Perda'),g=pref.goal||0,m=pref.limit||0;
  $('dayCount').textContent=today.length+(today.length===1?' lançamento':' lançamentos');
@@ -330,8 +330,8 @@ const paused=()=>pref.limit>0&&sum(entries().filter(isToday),'Perda')>=pref.limi
 function checkPause(){const day=new Date().toDateString();if(locked||!paused()||pref.pauseSeen===day||$('pauseBox').open)return;$('pauseBox').showModal()}
 function render(){
  const i=entries(),bal=balanceOf(state.initial,i),gains=sum(i,'Ganho'),losses=sum(i,'Perda');
- $('balanceLabel').textContent=bal>0?'Dívida atual':bal<0?'Saldo a favor':'Tudo quitado';
- $('balance').textContent=fmt(Math.abs(bal));$('balance').className='balance '+(bal>0?'gold':'pos');
+ $('balanceLabel').textContent=bal>0?'Vocês estão devendo':bal<0?'Vocês estão no lucro':'Zerado';
+ $('balance').textContent=(bal>0?'−':bal<0?'+':'')+fmt(Math.abs(bal));$('balance').className='balance '+(bal>0?'neg':'pos');
  $('gains').textContent=fmt(gains);$('losses').textContent=fmt(losses);
  list($('recent'),i.slice(-5).reverse(),true,'Nenhuma movimentação ainda.');renderHistory();
  const w=i.filter(x=>x.type==='Ganho'),l=i.filter(x=>x.type==='Perda'),today=i.filter(isToday),res=(Math.round(sum(today,'Ganho')*100)-Math.round(sum(today,'Perda')*100))/100;
@@ -470,7 +470,7 @@ $('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;try{const s
   if(await ask(`Substituir tudo por esta cópia (${s.items.filter(x=>x.type!=='Log').length} lançamentos)?`+(cloud?' Isso muda os dois celulares.':''))){clearForm();commit({kind:'replace',state:{initial:s.initial,items:s.items}});toast('Cópia restaurada.')}
  }catch{toast('Arquivo de cópia inválido.')}$('file').value=''};
 $('reset').onclick=async()=>{if(mustConnect())return;if(await ask('Apagar todo o histórico e voltar o saldo para zero?'+(cloud?' Isso muda os dois celulares.':''))){clearForm();commit({kind:'replace',state:fresh()});toast('Controle reiniciado.')}};
-$('share').onclick=async()=>{const i=entries(),b=balanceOf(state.initial,i),text=`🔥 APOSTADO FF\n${b>0?'Dívida':b<0?'Saldo a favor':'Quitado'}: ${money(Math.abs(b))}\nGanhos: ${money(sum(i,'Ganho'))}\nPerdas: ${money(sum(i,'Perda'))}`;
+$('share').onclick=async()=>{const i=entries(),b=balanceOf(state.initial,i),text=`🔥 APOSTADO FF\n${b>0?'Devendo':b<0?'No lucro':'Zerado'}: ${money(Math.abs(b))}\nGanhos: ${money(sum(i,'Ganho'))}\nPerdas: ${money(sum(i,'Perda'))}`;
  try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);toast('Resumo copiado!')}}catch(e){if(e.name!=='AbortError')toast('Não foi possível compartilhar.')}};
 $('copySql').onclick=async()=>{try{await navigator.clipboard.writeText($('sql').textContent);toast('SQL copiado!')}catch{getSelection().selectAllChildren($('sql'));toast('Selecionei o SQL: toque em Copiar.')}};
 
