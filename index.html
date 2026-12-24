@@ -49,11 +49,28 @@ progress::-webkit-progress-bar{background:var(--panel2)}progress::-webkit-progre
 progress.bad::-webkit-progress-value{background:var(--red)}progress.bad::-moz-progress-bar{background:var(--red)}
 dialog{width:min(90vw,380px);background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:20px;padding:18px}dialog::backdrop{background:#000a}
 .pill{width:auto;flex:none;margin:0;padding:6px 12px;border-radius:99px;font-size:12px;background:var(--panel2);color:var(--orange);border:1px solid var(--line)}button.card{color:var(--gold);font-size:13px}
+:root{--a1:#e5342a;--a2:#f07a12;--glow:#ff8a2466;--deep:#54201a}
+:root[data-color=roxo]{--a1:#6d28d9;--a2:#c026a8;--orange:#b77cff;--glow:#a855f766;--deep:#3b1466}
+:root[data-color=azul]{--a1:#1d4ed8;--a2:#0e7490;--orange:#38bdf8;--glow:#38bdf855;--deep:#0c2d5e}
+:root[data-color=verde]{--a1:#047857;--a2:#4d7c0f;--orange:#34d399;--glow:#34d39955;--deep:#08402f}
+:root.light[data-color=roxo]{--orange:#7c2fd0}:root.light[data-color=azul]{--orange:#0369a1}:root.light[data-color=verde]{--orange:#047857}
+header{background:radial-gradient(circle at 90% 0%,var(--glow),transparent 45%),linear-gradient(125deg,#17171e,#22202c 55%,var(--deep))}
+button{background:linear-gradient(100deg,var(--a1),var(--a2))}
+.brand,header .brand{color:#fff}.brand span{color:var(--a2);filter:brightness(1.6)}
+.hero{border:1px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,linear-gradient(135deg,var(--a1),var(--a2) 45%,var(--line)) border-box}
+nav button.on{background:var(--panel2);border-radius:14px}
+[data-page] .card{animation:up .25s ease-out}@keyframes up{from{opacity:0;transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){[data-page] .card{animation:none}}
+.duel{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;text-align:center}
+.player{background:var(--panel2);border-radius:16px;padding:12px 8px;border:2px solid transparent;min-width:0;overflow-wrap:anywhere}.player.lead{border-color:var(--gold)}
+.avatar{width:46px;height:46px;border-radius:50%;margin:0 auto 6px;display:grid;place-items:center;font-weight:950;font-size:20px;color:#fff;background:linear-gradient(135deg,var(--a1),var(--a2))}
+.player strong{display:block;font-size:17px}.player small{color:var(--muted);font-size:12px}
+.colors{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.colors button{font-size:12px;padding:11px 2px;border:2px solid transparent}.colors button.on{border-color:var(--text)}
 </style>
 </head>
 <body>
 <header>
- <div class="row"><div class="brand">🔥 <b>APOSTADO</b> FF</div><button class="icon" id="theme">☀️ Claro</button></div>
+ <div class="row"><div class="brand">🔥 <b>APOSTADO</b> <span>FF</span></div><button class="icon" id="theme">☀️ Claro</button></div>
  <h1>Banco da dupla</h1><p>Um só saldo. Dois celulares.</p>
 </header>
 
@@ -68,6 +85,10 @@ dialog{width:min(90vw,380px);background:var(--panel);color:var(--text);border:1p
 </section>
 <div class="card warn hidden" id="limitWarn" role="alert"></div>
 <button class="secondary card" id="alone">⚠️ Seu primo ainda não vê seus lançamentos. Toque para conectar.</button>
+<section class="card" id="duelCard">
+ <div class="row"><h2>⚔️ Placar da dupla</h2><small class="hint">este mês</small></div>
+ <div class="duel" id="duel"></div><p class="hint" id="streak"></p>
+</section>
 <section class="card" id="dayCard">
  <div class="row"><h2>🎯 Hoje</h2><small class="hint" id="dayCount"></small></div>
  <div class="row hint"><span>Meta do dia</span><b id="goalText"></b></div><progress id="goalBar" max="1" value="0"></progress>
@@ -116,9 +137,12 @@ dialog{width:min(90vw,380px);background:var(--panel);color:var(--text);border:1p
  <section class="card"><h2>🕓 Histórico de alterações</h2><div id="log"></div></section>
  <section class="card"><h2>Por pessoa</h2><div id="people"></div></section>
  <button id="share">📤 Compartilhar resumo</button>
+ <button id="shareImg" class="secondary">🖼️ Compartilhar como imagem</button>
 </div>
 
 <div data-page="settings" class="hidden">
+ <section class="card"><h2>🎨 Cor do app</h2><div class="colors" id="colors">
+  <button data-c="" style="background:#d9531a">Fogo</button><button data-c="roxo" style="background:#7e2bc4">Roxo</button><button data-c="azul" style="background:#1d5fbf">Azul</button><button data-c="verde" style="background:#0a7350">Verde</button></div></section>
  <section class="card"><h2>👥 Jogadores</h2>
   <p class="hint">Usem os mesmos nomes nos dois celulares.</p>
   <input id="p1" maxlength="20" placeholder="Seu nome" aria-label="Seu nome"><input id="p2" maxlength="20" placeholder="Nome do primo" aria-label="Nome do primo"><button id="savePlayers" class="secondary">Salvar nomes</button>
@@ -328,6 +352,17 @@ function renderExtra(){
  if(!lb.children.length)lb.innerHTML='<div class="empty">Ninguém mudou nem apagou nada.</div>'}
 const paused=()=>pref.limit>0&&sum(entries().filter(isToday),'Perda')>=pref.limit;
 function checkPause(){const day=new Date().toDateString();if(locked||!paused()||pref.pauseSeen===day||$('pauseBox').open)return;$('pauseBox').showModal()}
+function renderDuel(){
+ const all=entries(),now=new Date(),month=all.filter(x=>{const d=when(x);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});
+ const names=[...new Set([...all.map(x=>x.who),...players()].filter(Boolean))].slice(0,2);
+ $('duelCard').classList.toggle('hidden',names.length<2);
+ if(names.length===2){const data=names.map(n=>{const l=month.filter(x=>x.who===n);return{n,v:(Math.round(sum(l,'Ganho')*100)-Math.round(sum(l,'Perda')*100))/100,w:l.filter(x=>x.type==='Ganho').length,p:l.filter(x=>x.type==='Perda').length}});
+  const box=$('duel');box.textContent='';
+  data.forEach((d,i)=>{const lead=d.v>data[1-i].v,c=document.createElement('div'),a=document.createElement('div'),b=document.createElement('small'),v=document.createElement('strong'),m=document.createElement('small');
+   c.className='player'+(lead?' lead':'');a.className='avatar';a.textContent=d.n[0].toUpperCase();b.textContent=(lead?'👑 ':'')+d.n;v.className=d.v<0?'neg':'pos';v.textContent=(d.v>0?'+':d.v<0?'−':'')+fmt(Math.abs(d.v));m.textContent=d.w+'V · '+d.p+'D';c.append(a,b,v,m);box.append(c);
+   if(!i){const x=document.createElement('b');x.textContent='VS';x.className='hint';box.append(x)}})}
+ let n=0;const last=all.at(-1)?.type;while(n<all.length&&all[all.length-1-n].type===last)n++;
+ $('streak').textContent=n<2?'':last==='Ganho'?`🔥 ${n} vitórias seguidas. Boa hora para parar no lucro.`:`❄️ ${n} derrotas seguidas. Façam uma pausa, sem tentar recuperar.`}
 function render(){
  const i=entries(),bal=balanceOf(state.initial,i),gains=sum(i,'Ganho'),losses=sum(i,'Perda');
  $('balanceLabel').textContent=bal>0?'Vocês estão devendo':bal<0?'Vocês estão no lucro':'Zerado';
@@ -339,7 +374,7 @@ function render(){
  $('today').textContent=(res>0?'+':res<0?'−':'')+fmt(Math.abs(res));$('today').className=res<0?'neg':'pos';
  const lastLoss=l.length?Math.max(...l.map(x=>when(x).getTime())):0;$('clean').textContent=lastLoss?Math.max(0,Math.round((new Date().setHours(0,0,0,0)-new Date(lastLoss).setHours(0,0,0,0))/864e5)):'—';$('best').textContent=fmt(Math.max(0,...w.map(x=>x.amount)));$('worst').textContent=fmt(Math.max(0,...l.map(x=>x.amount)));
  renderDay(today,res);
- renderChart();renderExtra();checkPause();
+ renderChart();renderExtra();renderDuel();checkPause();
  const names=[...new Set(i.map(x=>x.who||'Sem nome'))],box=$('people');box.textContent='';
  if(!names.length)box.innerHTML='<div class="empty">Sem lançamentos.</div>';
  names.forEach(n=>{const mine=i.filter(x=>(x.who||'Sem nome')===n),d=document.createElement('div');d.className='entry';const b=document.createElement('strong'),s=document.createElement('small');b.textContent=n;s.textContent=`Ganhos ${fmt(sum(mine,'Ganho'))} · Perdas ${fmt(sum(mine,'Perda'))} ${sum(mine,'Pagamento')?' · Pagou '+fmt(sum(mine,'Pagamento')):''}`;d.append(b,s);box.append(d)});
@@ -472,6 +507,15 @@ $('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;try{const s
 $('reset').onclick=async()=>{if(mustConnect())return;if(await ask('Apagar todo o histórico e voltar o saldo para zero?'+(cloud?' Isso muda os dois celulares.':''))){clearForm();commit({kind:'replace',state:fresh()});toast('Controle reiniciado.')}};
 $('share').onclick=async()=>{const i=entries(),b=balanceOf(state.initial,i),text=`🔥 APOSTADO FF\n${b>0?'Devendo':b<0?'No lucro':'Zerado'}: ${money(Math.abs(b))}\nGanhos: ${money(sum(i,'Ganho'))}\nPerdas: ${money(sum(i,'Perda'))}`;
  try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);toast('Resumo copiado!')}}catch(e){if(e.name!=='AbortError')toast('Não foi possível compartilhar.')}};
+function setColor(c){document.documentElement.dataset.color=c;$$('#colors button').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
+$$('#colors button').forEach(b=>b.onclick=()=>{pref.color=b.dataset.c;store(PREF,pref);setColor(pref.color)});
+setColor(pref.color||'');
+$('shareImg').onclick=()=>{const i=entries(),b=balanceOf(state.initial,i),c=document.createElement('canvas');c.width=c.height=1080;const g=c.getContext('2d'),css=getComputedStyle(document.documentElement),grad=g.createLinearGradient(0,0,1080,1080);
+ grad.addColorStop(0,'#101016');grad.addColorStop(1,css.getPropertyValue('--deep').trim());g.fillStyle=grad;g.fillRect(0,0,1080,1080);g.textAlign='center';
+ const text=(t,y,size,color)=>{g.fillStyle=color;g.font=`900 ${size}px -apple-system,sans-serif`;g.fillText(t,540,y,980)};
+ text('🔥 APOSTADO FF',170,64,'#fff');text(b>0?'DEVENDO':b<0?'NO LUCRO':'ZERADO',360,48,'#c9c5cc');text((b>0?'−':b<0?'+':'')+money(Math.abs(b)),520,150,b>0?'#ff453a':'#43d18a');
+ text('Ganhos  +'+money(sum(i,'Ganho')),700,56,'#43d18a');text('Perdas  −'+money(sum(i,'Perda')),800,56,'#ff453a');text(new Date().toLocaleDateString('pt-BR'),980,40,'#c9c5cc');
+ c.toBlob(async blob=>{const file=new File([blob],'apostado-ff.png',{type:'image/png'});try{if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]});else{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}}catch(e){if(e.name!=='AbortError')toast('Não foi possível compartilhar.')}})};
 $('copySql').onclick=async()=>{try{await navigator.clipboard.writeText($('sql').textContent);toast('SQL copiado!')}catch{getSelection().selectAllChildren($('sql'));toast('Selecionei o SQL: toque em Copiar.')}};
 
 /* ---------- início ---------- */
